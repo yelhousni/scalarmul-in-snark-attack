@@ -162,8 +162,10 @@ func TestBLS12381G1Fix(t *testing.T) {
 
 // ---- the subgroup-binding fix ----
 
-// c' clears the reachable G1 cofactor torsion: 3 * 11^2 * 10177^2.
-var cBLSG1 = cofactorClearing(map[int64]int{3: 1, 11: 2, 10177: 2})
+// c' must clear the full BLS12-381 G1 cofactor: every factor of
+// h1 = 3*11^2*10177^2*859267^2*52437899^2 lies below 2^(N/4+2), so all are
+// chosen-scalar reachable and must be bound.
+var cBLSG1 = fullCofactor(blsG1Order(), blsfr.Modulus())
 
 func assertInSubgroupBLSG1(api frontend.API, cr *sw_emulated.Curve[emparams.BLS12381Fp, emparams.BLS12381Fr], R *sw_emulated.AffinePoint[emparams.BLS12381Fp]) {
 	assertInSubgroupG1(api, cr, R, cBLSG1, preimageHintBLSG1)

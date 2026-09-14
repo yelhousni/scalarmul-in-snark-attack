@@ -22,8 +22,10 @@ var bwLambda, _ = new(big.Int).SetString("80949648264912719408558363140637477264
 
 func init() { solver.RegisterHint(preimageHintBWG1) }
 
-// c' clears the reachable BW6-761 G1 cofactor torsion: 2^2 * 127.
-var cBWG1 = cofactorClearing(map[int64]int{2: 2, 127: 1})
+// c' must clear the full BW6-761 G1 cofactor: its ~330-bit remainder beyond
+// 2^2*127 has prime factors below 2^(2*nbits) with rational eigenvectors, hence
+// chosen-scalar reachable; only full clearing (or classic GLV) is sound.
+var cBWG1 = fullCofactor(bwG1Order(), bwfr.Modulus())
 
 type bw6761G1Circuit struct {
 	P       sw_emulated.AffinePoint[emparams.BW6761Fp]

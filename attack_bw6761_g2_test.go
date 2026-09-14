@@ -23,8 +23,9 @@ import (
 
 func init() { solver.RegisterHint(preimageHintBWG2) }
 
-// c' clears the reachable BW6-761 G2 cofactor torsion: 3 * 13.
-var cBWG2 = cofactorClearing(map[int64]int{3: 1, 13: 1})
+// c' must clear the full BW6-761 G2 cofactor (same reasoning as G1: the large
+// cofactor remainder is chosen-scalar reachable at 2^(2*nbits)).
+var cBWG2 = fullCofactor(bwG2Order(), bwfr.Modulus())
 
 // bw6G2Params gives BW6-761's G2 (a sextic twist over Fp) as sw_emulated curve
 // parameters, so we can reuse the prime-field on-curve/addition machinery for the

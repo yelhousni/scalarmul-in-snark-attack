@@ -28,13 +28,26 @@ import (
 
 func init() { solver.RegisterHint(copyPointHint) }
 
-// cofactorClearing returns the product of the given prime powers ell^e.
+// cofactorClearing returns the product of the given prime powers ell^e. This is
+// the *minimal* clearing constant, valid only when every OTHER cofactor prime is
+// unreachable, i.e. above the chosen-scalar bound 2^(2*nbits) ~ r^{1/2} (true for
+// BLS12-381 G2 and BN254 G2, whose remaining factor is a single large prime).
 func cofactorClearing(factors map[int64]int) *big.Int {
 	c := big.NewInt(1)
 	for ell, e := range factors {
 		c.Mul(c, new(big.Int).Exp(big.NewInt(ell), big.NewInt(int64(e)), nil))
 	}
 	return c
+}
+
+// fullCofactor returns h = order/r, cleared in full. Needed whenever the cofactor
+// has reachable prime factors below 2^(2*nbits) that can't be cheaply isolated --
+// i.e. every prime is small (BLS12-381 G1) or the reachable factors hide in a
+// large composite (BW6-761 G1/G2). A chosen-scalar forgery with a rational
+// phi-eigenvector reaches torsion up to ~r^{1/2}, not ~r^{1/4}, so a constant
+// sized to the small primes only would leave that torsion unbound.
+func fullCofactor(order, r *big.Int) *big.Int {
+	return new(big.Int).Div(order, r)
 }
 
 // copyPointHint returns its input point coordinates unchanged: it materialises a

@@ -24,9 +24,13 @@ The certifying identity, read over the whole curve, is
 `[u1]P + [u2]ψ(P) + [v1]Q + [v2]ψ(Q) = 0`. Substituting `Q' = Q + T` leaves the
 residual `[v1]T + [v2]ψ(T)`; the forgery is accepted iff `(v1,v2)` vanish it.
 
-- **chosen-scalar** — fix `(u1,u2,v1,v2) = (1,0,0,ℓ)`, so the residual `[ℓ]ψ(T)=𝒪`
-  automatically, and the identity forces `s = -(ℓλ)⁻¹ mod r`. Reaches every
-  cofactor prime `ℓ < 2^(N/4+2)`. Works for any rational `ℓ`-torsion `T`.
+- **chosen-scalar** — fix the output coefficients and *derive* the scalar. The
+  endomorphism-agnostic form `(u1,u2,v1,v2) = (1,0,0,ℓ)` makes the residual
+  `[ℓ]ψ(T)=𝒪` and forces `s = -(ℓλ)⁻¹ mod r`, reaching every `ℓ < 2^(N/4+2)`. But
+  because `s` is derived, the input side is free, so one can instead use a short
+  `(v1,v2)` with `v1+μv2 ≡ 0 mod ℓ` (`~√ℓ`), reaching every `ℓ < 2^(2·N/4+4) ≈ r^{1/2}`
+  that carries a rational eigenvalue (`ℓ ≡ 1 mod 3`) — quadratically further, and
+  what actually sizes the fix's clearing constant.
 - **any-scalar** — keep the (arbitrary) honest scalar and adapt the
   decomposition (`eigen.go`). The residual `[v1]T+[v2]φ(T)` is vanished by one of
   **two routes**:
@@ -74,12 +78,30 @@ entry was confirmed to fit by LLL (e.g. `127` on BW6-761 𝔾₁ lands at 95 bit
 
 `assertInSubgroup(R)`: provide a preimage `S = [c'⁻¹ mod r]·R`, assert `S`
 on-curve, and enforce `[c']·S == R`, where `c'` is the per-group
-cofactor-clearing constant (the product of the reachable prime powers, e.g.
-`3·11²·10177²` for BLS12-381 𝔾₁, `2²·127` for BW6-761 𝔾₁, `13²·23²·2713·11953`
-for BLS12-381 𝔾₂). A torsion-shifted `R = [s]P + T` is not in `[c']·E(𝔽ₚ)` (whose
-`c'`-part is trivial), so no on-curve `S` satisfies the equality and every forgery
-is rejected; the honest witness still solves. Each `TestXxxFix` runs the honest
-case plus every chosen-scalar forgery for its group.
+cofactor-clearing constant. A torsion-shifted `R = [s]P + T` is not in `[c']·E(𝔽ₚ)`
+(whose `c'`-part is trivial), so no on-curve `S` satisfies the equality and the
+forgery is rejected; the honest witness still solves.
+
+**Sizing `c'` (subtle — this is the part a naïve reading gets wrong).** `c'` must
+clear every *reachable* cofactor prime power. The any-scalar attack only reaches
+tiny primes, but the **chosen-scalar** attack, using a rational `φ`-eigenvector on
+the (now free) output coefficients, reaches primes up to **`2^{2·nbits} ≈ r^{1/2}`**,
+*not* `2^{nbits} ≈ r^{1/4}` — the shortest `(v1,v2)` with `v1+μv2 ≡ 0 mod ℓ` is
+`~√ℓ`, so `ℓ` up to `~2^{2·nbits}` fits the range. Consequences:
+  - **BLS12-381 𝔾₂ / BN254 𝔾₂** — the only large cofactor prime (448 / 178 bits)
+    exceeds `2^{2·nbits}`, so it's unreachable and `c'` is the small product
+    (`13²·23²·2713·11953`, resp. `10069`).
+  - **BLS12-381 𝔾₁ / BW6-761 𝔾₁ / BW6-761 𝔾₂** — every cofactor prime is reachable
+    (all small, or hiding in a ~330-bit composite with factors `< 2^{2·nbits}`), so
+    `c'` is the **full cofactor** (`fullCofactor(order, r)`). A constant sized to the
+    small primes only (what an earlier version used) leaves that torsion unbound.
+    In gnark these groups are instead deployed with **classic GLV** (computes
+    rather than hints ⇒ no binding needed); full-cofactor binding is the sound
+    alternative the artifact demonstrates.
+
+Each `TestXxxFix` runs the honest case plus every demonstrated forgery for its
+group; the full-cofactor variants are provably complete (they clear *all* cofactor
+torsion, so `[c']E(𝔽ₚ) = E[r]`).
 
 `ScalarMul` is itself the hinted (attackable) gadget and there is no public
 `Double`, so `[c']·S` is built from the public complete addition `AddUnified` by
